@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import json as json_lib
 import socket
 
 import aiohttp
@@ -118,6 +119,25 @@ class OpenWebUIApiClient:
                     )
 
                 if decode_json:
+                    content_type = response.headers.get("Content-Type", "")
+                    if "text/event-stream" in content_type:
+                        chunks = []
+                        raw_text = await response.text()
+                        for line in raw_text.splitlines():
+                            line = line.strip()
+                            if not line.startswith("data:") or line == "data: [DONE]":
+                                continue
+                            try:
+                                event = json_lib.loads(line[5:].strip())
+                                choices = event.get("choices") or []
+                                if choices:
+                                    delta = choices[0].get("delta") or choices[0].get("message") or {}
+                                    piece = delta.get("content")
+                                    if piece:
+                                        chunks.append(piece)
+                            except Exception:
+                                continue
+                        return {"choices": [{"message": {"content": "".join(chunks)}}]}
                     return await response.json()
                 return await response.text()
         except ApiJsonError as e:
