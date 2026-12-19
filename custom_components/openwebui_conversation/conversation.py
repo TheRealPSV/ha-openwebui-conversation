@@ -231,11 +231,13 @@ class OpenWebUIAgent(conversation.ConversationEntity):
                     LOGGER.error("Failed to add assistant turn to chat_log (history may not persist): %s", err)
                     # Still continue; self.history is updated for this instance's lifetime.
 
-                intent_response = intent.IntentResponse(language=user_input.language)
-                intent_response.async_set_speech(response_data)
-                conversation_result = conversation.ConversationResult(
-                    response=intent_response, conversation_id=conversation_id
-                )
+        intent_response = intent.IntentResponse(language=user_input.language)
+        intent_response.async_set_speech(response_data)
+        conversation_result = conversation.ConversationResult(
+            response=intent_response,
+            conversation_id=conversation_id,
+            continue_conversation=response_data.strip().endswith("?"),
+        )
 
         return conversation_result
 
