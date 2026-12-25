@@ -44,6 +44,8 @@
                 "title": "Model Configuration",
                 "data": {
                     "chat_model": "Model",
+                    "use_session_id" : "Use Session ID",
+                    "use_model_tools" : "Use server side defined model tools",
                     "strip_markdown": "Strip Markdown"
                 }
             },

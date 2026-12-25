@@ -37,6 +37,7 @@ from .const import (
     CONF_API_KEY,
     CONF_TIMEOUT,
     CONF_MODEL,
+    CONF_MODEL_PARAMETERS,
     CONF_LANGUAGE_CODE,
     CONF_SEARCH_ENABLED,
     CONF_SEARCH_SENTENCES,
@@ -44,6 +45,8 @@ from .const import (
     CONF_STRIP_MARKDOWN,
     CONF_VERIFY_SSL,
     CONF_HEADERS,
+    CONF_USE_SESSION_ID,
+    CONF_USE_MODEL_TOOLS,
     DEFAULT_SERVICE_NAME,
     DEFAULT_BASE_URL,
     DEFAULT_TIMEOUT,
@@ -54,6 +57,11 @@ from .const import (
     DEFAULT_SEARCH_RESULT_PREFIX,
     DEFAULT_STRIP_MARKDOWN,
     DEFAULT_VERIFY_SSL,
+    DEFAULT_USE_SESSION_ID,
+    DEFAULT_USE_MODEL_TOOLS,
+    MODEL_TOOLIDS,
+    MODEL_FILTER,
+    MODEL_KNOWLEDGE
 )
 from .exceptions import ApiClientError, ApiCommError, ApiTimeoutError
 
@@ -138,6 +146,7 @@ DEFAULT_OPTIONS = types.MappingProxyType(
         CONF_SEARCH_SENTENCES: DEFAULT_SEARCH_SENTENCES,
         CONF_SEARCH_RESULT_PREFIX: DEFAULT_SEARCH_RESULT_PREFIX,
         CONF_STRIP_MARKDOWN: DEFAULT_STRIP_MARKDOWN,
+        CONF_USE_SESSION_ID: DEFAULT_USE_SESSION_ID,
     }
 )
 
@@ -288,6 +297,7 @@ class OpenWebUIOptionsFlow(config_entries.OptionsFlow):
     def __init__(self, config_entry: config_entries.ConfigEntry) -> None:
         """Initialize options flow."""
         self.options = deepcopy(dict(config_entry.options))
+        self.temp_config_data = None
 
     async def async_step_init(
         self, user_input: dict[str, Any] | None = None
@@ -314,6 +324,7 @@ class OpenWebUIOptionsFlow(config_entries.OptionsFlow):
         """Manage Model Settings."""
         if user_input is not None:
             self.options.update(user_input)
+            self.options[CONF_MODEL_PARAMETERS] = self.temp_config_data[self.options[CONF_MODEL]]
             return self.async_create_entry(title="", data=self.options)
 
         try:
@@ -331,6 +342,17 @@ class OpenWebUIOptionsFlow(config_entries.OptionsFlow):
             LOGGER.exception("Unexpected exception: %s", exception)
             models = []
 
+        model_parameters = {}
+        for model in models:
+            model_parameter = {}
+            model_parameter[MODEL_TOOLIDS] = model['info']['meta']['toolIds']
+            model_parameter[MODEL_KNOWLEDGE] = model['info']['meta']['knowledge']
+            model_parameter[MODEL_FILTER] = model['filters']
+            model_parameters[model["id"]] = model_parameter
+
+        self.temp_config_data = model_parameters # store temporarily until the options are set permanently.
+
+    
         schema = openwebui_schema_model_config(
             self.options, [model["id"] for model in models]
         )
@@ -382,7 +404,6 @@ def openwebui_schema_general_config(options: MappingProxyType[str, Any]) -> dict
         ): BooleanSelector(BooleanSelectorConfig())
     }
 
-
 def openwebui_schema_model_config(
     options: MappingProxyType[str, Any], MODELS: []
 ) -> dict:
@@ -404,6 +425,24 @@ def openwebui_schema_model_config(
             )
         ),
         vol.Required(
+            CONF_USE_SESSION_ID,
+            description={
+                "suggested_value": options.get(
+                    CONF_USE_SESSION_ID, DEFAULT_USE_SESSION_ID
+                )
+            },
+            default=DEFAULT_USE_SESSION_ID,
+        ): BooleanSelector(BooleanSelectorConfig()),
+        vol.Required(
+            CONF_USE_MODEL_TOOLS,
+            description={
+                "suggested_value": options.get(
+                    CONF_USE_MODEL_TOOLS, DEFAULT_USE_MODEL_TOOLS
+                )
+            },
+            default=DEFAULT_USE_MODEL_TOOLS,
+        ): BooleanSelector(BooleanSelectorConfig()),        
+        vol.Required(
             CONF_STRIP_MARKDOWN,
             description={
                 "suggested_value": options.get(
@@ -413,7 +452,6 @@ def openwebui_schema_model_config(
             default=DEFAULT_STRIP_MARKDOWN,
         ): BooleanSelector(BooleanSelectorConfig())
     }
-
 
 def openwebui_schema_search_config(options: MappingProxyType[str, Any]) -> dict:
     """Return a schema for search config."""
